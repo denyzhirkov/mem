@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use mem_domain::{Note, NoteId};
 use mem_index::db::IndexDb;
 use mem_parser::{extract_links, extract_tags};
-use mem_storage::storage::{read_note_content, read_note_raw, write_note};
+use mem_storage::storage::{read_note_content, read_note_raw, write_note, write_note_from};
 
 use crate::error::{CoreError, Result};
 use crate::types::{ListParams, NoteRef, NoteView, RelatedParams, ShowParams, UpdateParams};
@@ -212,12 +212,14 @@ pub fn update(vault: &Path, params: UpdateParams) -> Result<NoteRef> {
     let mut slug_changed = false;
 
     if let Some(new_title) = &params.title {
+        // Compare against the stored title's base slug: note.slug may carry a
+        // collision suffix and must not be re-derived on a no-op title save.
         let new_slug = generate_slug(new_title);
-        if new_slug != note.slug {
+        if new_slug != generate_slug(&note.title) && new_slug != note.slug {
             slug_changed = true;
+            note.slug = new_slug;
         }
         note.title = new_title.clone();
-        note.slug = new_slug;
         content = replace_h1(&content, new_title);
     }
 
@@ -249,13 +251,14 @@ pub fn update(vault: &Path, params: UpdateParams) -> Result<NoteRef> {
         note.path = String::new();
     }
 
-    write_note(vault, &cfg, &mut note, &content)?;
+    write_note_from(vault, &cfg, &mut note, &content, Some(&old_path))?;
+
+    // Index first: if the upsert fails the old file must still be there.
+    db.upsert_note_with_content(&note, Some(&content))?;
 
     if slug_changed && old_path.exists() && note.path != old_path {
         let _ = std::fs::remove_file(&old_path);
     }
-
-    db.upsert_note_with_content(&note, Some(&content))?;
 
     Ok(note_ref(&note))
 }

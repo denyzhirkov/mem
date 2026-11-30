@@ -362,8 +362,17 @@ fn main() -> Result<()> {
         Commands::Index { command } => match command {
             IndexCommands::Rebuild => {
                 let v = resolve_vault_interactive()?;
-                core_index::rebuild(&v)?;
-                println!("Index rebuild is not fully implemented in MVP yet, but SQLite is ready.");
+                let s = core_index::rebuild(&v)?;
+                println!(
+                    "Indexed {} notes ({} adopted), removed {} whose file is gone, skipped {}.",
+                    s.indexed,
+                    s.adopted,
+                    s.removed,
+                    s.skipped.len()
+                );
+                for path in &s.skipped {
+                    println!("  skipped {}", path);
+                }
             }
         },
 

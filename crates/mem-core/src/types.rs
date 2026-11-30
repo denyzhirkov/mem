@@ -141,6 +141,19 @@ impl From<SearchResult> for SearchHit {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
+pub struct RebuildStats {
+    /// Notes in the index after the rebuild (adopted ones included).
+    pub indexed: usize,
+    /// Files that got a new id and frontmatter written into them.
+    pub adopted: usize,
+    /// Previously indexed notes whose file is gone.
+    pub removed: usize,
+    /// Files that could not be indexed, as `path: reason`.
+    pub skipped: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct SyncStatusInfo {

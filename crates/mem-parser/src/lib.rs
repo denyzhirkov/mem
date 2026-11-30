@@ -1,9 +1,9 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
-// Tags: must start with a letter or underscore, at least 2 chars (excludes pure numbers like #1)
+// Tags: must start with a letter (any script) or underscore, at least 2 chars (excludes pure numbers like #1)
 static TAG_REGEX: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)(?:^|[^a-zA-Z0-9_])#([a-z_][a-z0-9_-]+)").unwrap()
+    Regex::new(r"(?:^|[^\p{L}\p{N}_])#([\p{L}_][\p{L}\p{N}_-]+)").unwrap()
 });
 
 // Links: [[Link Title]]
@@ -44,6 +44,12 @@ mod tests {
         let mut tags = extract_tags(text);
         tags.sort(); // Sorting simply to normalize assertion
         assert_eq!(tags, vec!["rust_lang", "world"]);
+    }
+
+    #[test]
+    fn test_extract_tags_non_ascii() {
+        let text = "Заметка про #Идеи и #план_2026, но не C#код и не #1";
+        assert_eq!(extract_tags(text), vec!["идеи", "план_2026"]);
     }
 
     #[test]
