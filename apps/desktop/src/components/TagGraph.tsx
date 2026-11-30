@@ -1,20 +1,16 @@
 import { onMount, onCleanup, createEffect } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import type { TagGraphData } from "../types";
+import { fitPoints, layoutGraph, type LayoutEdge, type Point } from "../graphLayout";
 
-type SimNode = {
+type GraphNode = {
   name: string;
   count: number;
   x: number;
   y: number;
-  vx: number;
-  vy: number;
-};
-
-type SimEdge = {
-  source: number;
-  target: number;
-  weight: number;
+  // Manual offset from the computed position, set by dragging the node.
+  ox: number;
+  oy: number;
 };
 
 type Props = {
@@ -22,16 +18,19 @@ type Props = {
   version: () => number;
 };
 
+// Room for the node circle and the label drawn under it.
+const PAD = 48;
+
 export default function TagGraph(props: Props) {
   let canvas: HTMLCanvasElement | undefined;
-  let animId = 0;
-  let nodes: SimNode[] = [];
-  let edges: SimEdge[] = [];
-  let dragging: SimNode | null = null;
+  let nodes: GraphNode[] = [];
+  let edges: LayoutEdge[] = [];
+  let layout: Point[] = [];
+  let hoveredNode: GraphNode | null = null;
+  // Drag state: a node moves alone, empty space moves the whole graph.
+  let pan = { x: 0, y: 0 };
+  let drag: { node: GraphNode | null; x: number; y: number } | null = null;
   let didDrag = false;
-  let offsetX = 0;
-  let offsetY = 0;
-  let hoveredNode: SimNode | null = null;
   let dpr = 1;
   let lw = 0;
   let lh = 0;
@@ -39,20 +38,7 @@ export default function TagGraph(props: Props) {
   async function loadData() {
     try {
       const data = await invoke<TagGraphData>("tag_graph");
-      const nameToIdx = new Map<string, number>();
-      nodes = data.nodes.map((n, i) => {
-        nameToIdx.set(n.name, i);
-        const angle = (i / data.nodes.length) * Math.PI * 2;
-        const r = Math.min(lw, lh) * 0.3;
-        return {
-          name: n.name,
-          count: n.count,
-          x: lw / 2 + Math.cos(angle) * r + (Math.random() - 0.5) * 40,
-          y: lh / 2 + Math.sin(angle) * r + (Math.random() - 0.5) * 40,
-          vx: 0,
-          vy: 0,
-        };
-      });
+      const nameToIdx = new Map(data.nodes.map((n, i) => [n.name, i]));
       edges = data.edges
         .map(e => ({
           source: nameToIdx.get(e.source) ?? -1,
@@ -60,49 +46,23 @@ export default function TagGraph(props: Props) {
           weight: e.weight,
         }))
         .filter(e => e.source >= 0 && e.target >= 0);
+      nodes = data.nodes.map(n => ({ name: n.name, count: n.count, x: 0, y: 0, ox: 0, oy: 0 }));
+      pan = { x: 0, y: 0 };
+      layout = layoutGraph(nodes.length, edges);
+      hoveredNode = null;
+      place();
     } catch (e) {
       console.error("tag_graph:", e);
     }
   }
 
-  function isSettled(): boolean {
-    return nodes.every(n => Math.abs(n.vx) < 0.05 && Math.abs(n.vy) < 0.05);
-  }
-
-  function simulate() {
-    const cx = lw / 2;
-    const cy = lh / 2;
-    for (const node of nodes) {
-      if (node === dragging) continue;
-      node.vx += (cx - node.x) * 0.001;
-      node.vy += (cy - node.y) * 0.001;
-      for (const other of nodes) {
-        if (node === other) continue;
-        const dx = node.x - other.x;
-        const dy = node.y - other.y;
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = 800 / (dist * dist);
-        node.vx += (dx / dist) * force;
-        node.vy += (dy / dist) * force;
-      }
-    }
-    for (const edge of edges) {
-      const a = nodes[edge.source];
-      const b = nodes[edge.target];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = (dist - 100) * 0.005 * edge.weight;
-      if (a !== dragging) { a.vx += (dx / dist) * force; a.vy += (dy / dist) * force; }
-      if (b !== dragging) { b.vx -= (dx / dist) * force; b.vy -= (dy / dist) * force; }
-    }
-    for (const node of nodes) {
-      if (node === dragging) continue;
-      node.vx *= 0.78;
-      node.vy *= 0.78;
-      node.x += node.vx;
-      node.y += node.vy;
-    }
+  /** Fit the precomputed layout to the current canvas size and repaint. */
+  function place() {
+    fitPoints(layout, lw, lh, PAD).forEach((p, i) => {
+      nodes[i].x = p.x + pan.x + nodes[i].ox;
+      nodes[i].y = p.y + pan.y + nodes[i].oy;
+    });
+    draw();
   }
 
   function nodeRadius(count: number): number {
@@ -153,22 +113,7 @@ export default function TagGraph(props: Props) {
     }
   }
 
-  function loop() {
-    simulate();
-    draw();
-    if (isSettled() && !dragging) {
-      animId = 0;
-      return;
-    }
-    animId = requestAnimationFrame(loop);
-  }
-
-  function startLoop() {
-    cancelAnimationFrame(animId);
-    animId = requestAnimationFrame(loop);
-  }
-
-  function findNode(x: number, y: number): SimNode | null {
+  function findNode(x: number, y: number): GraphNode | null {
     for (const node of nodes) {
       const r = nodeRadius(node.count) + 4;
       const dx = x - node.x;
@@ -178,45 +123,53 @@ export default function TagGraph(props: Props) {
     return null;
   }
 
-  function handleMouseDown(e: MouseEvent) {
+  function nodeAt(e: MouseEvent): GraphNode | null {
     const rect = canvas!.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const node = findNode(x, y);
-    if (node) {
-      dragging = node;
-      didDrag = false;
-      offsetX = x - node.x;
-      offsetY = y - node.y;
-      startLoop();
-    }
+    return findNode(e.clientX - rect.left, e.clientY - rect.top);
+  }
+
+  function handleMouseDown(e: MouseEvent) {
+    drag = { node: nodeAt(e), x: e.clientX, y: e.clientY };
+    didDrag = false;
   }
 
   function handleMouseMove(e: MouseEvent) {
-    const rect = canvas!.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    if (dragging) {
-      dragging.x = x - offsetX;
-      dragging.y = y - offsetY;
-      dragging.vx = 0;
-      dragging.vy = 0;
+    if (drag) {
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (dx === 0 && dy === 0) return;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
       didDrag = true;
+      const moved = drag.node ? [drag.node] : nodes;
+      if (drag.node) {
+        drag.node.ox += dx;
+        drag.node.oy += dy;
+      } else {
+        pan.x += dx;
+        pan.y += dy;
+      }
+      for (const n of moved) {
+        n.x += dx;
+        n.y += dy;
+      }
+      canvas!.style.cursor = "grabbing";
+      draw();
+      return;
     }
     const prev = hoveredNode;
-    hoveredNode = findNode(x, y);
-    canvas!.style.cursor = hoveredNode ? "pointer" : "default";
-    if (prev !== hoveredNode && !animId) draw();
+    hoveredNode = nodeAt(e);
+    canvas!.style.cursor = hoveredNode ? "pointer" : "grab";
+    if (prev !== hoveredNode) draw();
   }
 
-  function handleMouseUp() {
-    dragging = null;
+  function endDrag() {
+    drag = null;
   }
 
   function handleClick(e: MouseEvent) {
-    if (didDrag) { didDrag = false; return; }
-    const rect = canvas!.getBoundingClientRect();
-    const node = findNode(e.clientX - rect.left, e.clientY - rect.top);
+    if (didDrag) return;
+    const node = nodeAt(e);
     if (node) props.onTagClick(node.name);
   }
 
@@ -229,26 +182,26 @@ export default function TagGraph(props: Props) {
     canvas.height = lh * dpr;
     canvas.style.width = `${lw}px`;
     canvas.style.height = `${lh}px`;
+    place();
   }
 
-  createEffect(async () => {
-    const v = props.version();
-    if (v > 0) {
-      await loadData();
-      startLoop();
-    }
+  createEffect(() => {
+    if (props.version() > 0) loadData();
   });
 
-  onMount(async () => {
+  // Colours come from CSS variables, so repaint when the theme attribute flips.
+  const themeObserver = new MutationObserver(() => draw());
+
+  onMount(() => {
     resize();
     window.addEventListener("resize", resize);
-    await loadData();
-    startLoop();
+    themeObserver.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    loadData();
   });
 
   onCleanup(() => {
-    cancelAnimationFrame(animId);
     window.removeEventListener("resize", resize);
+    themeObserver.disconnect();
   });
 
   return (
@@ -257,7 +210,8 @@ export default function TagGraph(props: Props) {
         ref={canvas!}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
+        onMouseUp={endDrag}
+        onMouseLeave={endDrag}
         onClick={handleClick}
       />
     </div>
