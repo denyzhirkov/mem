@@ -52,6 +52,7 @@ Open the app and start writing. That's it.
 - **Cmd+N** — new blank note
 - **Cmd+P** — search / switch notes
 - **#tag** — type tags inline, they auto-extract on save
+- **✦** in the top bar — tidy the note: joins broken lines, collapses extra spaces, drops empty paragraphs (Cmd+Z undoes it)
 
 Notes are Markdown files in `~/.mem-vault/notes/`. Tags create connections — related notes appear at the bottom.
 
@@ -71,6 +72,7 @@ mem note delete <id-or-slug>         # delete a note
 mem note related <id-or-slug>        # notes sharing tags
 mem search "query"                   # search notes
 mem tags list                        # all tags with counts
+mem index rebuild                    # rebuild the index from the .md files
 mem sync status                      # git status
 mem sync commit "update notes"       # git commit
 mem sync pull                        # git pull
