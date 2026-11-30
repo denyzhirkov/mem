@@ -136,8 +136,15 @@ cd apps/desktop
 npm install
 npx tauri dev
 
-# Build all (CLI + Desktop)
-./scripts/build.sh 0.1.0
+# Tests and lints
+cargo test --workspace
+cargo clippy --workspace --all-targets
+
+# Build everything from source and install locally (CLI + MCP + Desktop)
+./setup.sh
+
+# Build release artifacts into ./dist
+./scripts/build.sh
 ```
 
 ### Stack
@@ -147,22 +154,19 @@ npx tauri dev
 - **Search**: SQLite FTS5
 - **Sync**: Git CLI wrapper
 
-## Auto-updates
+## Updates
 
-Desktop app checks for updates on GitHub Releases. To enable:
-
-1. Generate signing keys: `npx tauri signer generate -w ~/.tauri/mem.key`
-2. Set `TAURI_SIGNING_PRIVATE_KEY` in GitHub repo secrets
-3. Add the public key to `tauri.conf.json` → `plugins.updater.pubkey`
-4. Update the `endpoints` URL with your GitHub username
+The desktop app asks the GitHub Releases API for the latest version once a day
+and shows a notice when a newer one exists. Nothing is downloaded or installed
+automatically — this is the only network request the app makes.
 
 ## Release
 
-Tag and push:
+Bump the version (updates `Cargo.toml` and `package.json`, commits and tags), then push:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+./scripts/bump.sh 1.10.0
+git push origin master v1.10.0
 ```
 
 GitHub Actions builds for macOS (ARM + Intel), Linux, and Windows, then creates a release.
