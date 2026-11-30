@@ -10,11 +10,10 @@ impl IndexDb {
         }
 
         // Exact tag search: #tagname → find all notes with this tag
-        if let Some(tag_name) = query.strip_prefix('#') {
-            if !tag_name.is_empty() {
+        if let Some(tag_name) = query.strip_prefix('#')
+            && !tag_name.is_empty() {
                 return self.search_by_tag(tag_name);
             }
-        }
 
         let mut results: Vec<SearchResult> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();

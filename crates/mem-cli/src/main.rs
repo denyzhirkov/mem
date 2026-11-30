@@ -237,7 +237,7 @@ fn main() -> Result<()> {
                             ..Default::default()
                         },
                     )?;
-                    println!("{: <26} | {: <30} | {}", "ID", "SLUG", "TITLE");
+                    println!("{: <26} | {: <30} | TITLE", "ID", "SLUG");
                     println!("{:-<26}-+-{:-<30}-+-{:-<30}", "", "", "");
                     for r in rows {
                         println!("{: <26} | {: <30} | {}", r.id, r.slug, r.title);

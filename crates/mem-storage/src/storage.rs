@@ -38,11 +38,10 @@ pub fn write_note(vault_path: &Path, config: &VaultConfig, note: &mut Note, cont
         note.path = file_path.to_string_lossy().to_string();
     }
 
-    if let Some(parent) = file_path.parent() {
-        if !parent.exists() {
+    if let Some(parent) = file_path.parent()
+        && !parent.exists() {
             fs::create_dir_all(parent)?;
         }
-    }
 
     // For the MVP we are assuming no explicit frontmatter is strictly required if we derive from DB,
     // but the prompt said "Use light frontmatter only if it materially simplifies stable IDs... Otherwise derive".

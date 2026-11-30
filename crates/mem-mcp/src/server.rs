@@ -33,6 +33,12 @@ impl MemServer {
     }
 }
 
+impl Default for MemServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[tool_router]
 impl MemServer {
     #[tool(name = "vault_init", description = "Initialize a new mem vault at the given path.")]

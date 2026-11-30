@@ -251,7 +251,7 @@ pub fn update(vault: &Path, params: UpdateParams) -> Result<NoteRef> {
 
     write_note(vault, &cfg, &mut note, &content)?;
 
-    if slug_changed && old_path.exists() && PathBuf::from(&note.path) != old_path {
+    if slug_changed && old_path.exists() && note.path != old_path {
         let _ = std::fs::remove_file(&old_path);
     }
 
@@ -339,10 +339,9 @@ fn replace_h1(content: &str, new_title: &str) -> String {
 }
 
 fn replace_body_keep_h1(content: &str, new_body: &str) -> String {
-    if content.starts_with("# ") {
-        if let Some(first_line_end) = content.find('\n') {
+    if content.starts_with("# ")
+        && let Some(first_line_end) = content.find('\n') {
             return format!("{}\n\n{}", &content[..first_line_end], new_body);
         }
-    }
     new_body.to_string()
 }

@@ -24,11 +24,10 @@ pub fn resolve_vault(explicit: Option<&Path>) -> Result<PathBuf> {
         return Err(CoreError::NotAVault(p.to_path_buf()));
     }
 
-    if let Ok(cwd) = std::env::current_dir() {
-        if is_valid_vault(&cwd) {
+    if let Ok(cwd) = std::env::current_dir()
+        && is_valid_vault(&cwd) {
             return Ok(cwd);
         }
-    }
 
     if let Ok(env_val) = std::env::var(ENV_VAR) {
         let p = PathBuf::from(env_val);
