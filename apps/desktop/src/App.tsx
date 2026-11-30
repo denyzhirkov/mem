@@ -7,6 +7,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
 import Placeholder from "@tiptap/extension-placeholder";
 import { HashtagHighlight } from "./extensions/hashtag";
+import { tidyTransaction } from "./tidy";
 import type { NoteInfo, SearchResult } from "./types";
 import TopBar from "./components/TopBar";
 import BubbleMenu from "./components/BubbleMenu";
@@ -113,6 +114,16 @@ function App() {
     return (editor.storage as any).markdown.getMarkdown();
   }
 
+  function handleTidy() {
+    if (!editor) return;
+    try {
+      const tr = tidyTransaction(editor.state);
+      if (tr) editor.view.dispatch(tr);
+    } catch (e) {
+      console.error("tidy:", e);
+    }
+  }
+
   // ===== Autosave =====
   function scheduleAutosave() {
     clearTimeout(idleTimer);
@@ -189,6 +200,7 @@ function App() {
     setNoteTags([]);
     setRelatedNotes([]);
     setShowDeleteConfirm(false);
+    setShowGraph(false);
     charsSinceSave = 0;
     if (editor) {
       editor.commands.clearContent();
@@ -412,6 +424,7 @@ function App() {
         onToggleTheme={toggleTheme}
         onSave={saveNote}
         onDelete={() => setShowDeleteConfirm(true)}
+        onTidy={handleTidy}
         onOpenPalette={openPalette}
         onNewNote={handleNewNote}
         onToggleGraph={() => setShowGraph(v => !v)}

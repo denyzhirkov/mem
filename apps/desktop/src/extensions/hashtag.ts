@@ -6,7 +6,7 @@ export type HashtagOptions = {
   onTagClick: (tag: string) => void;
 };
 
-const TAG_REGEX = /(?:^|\s)#([a-zA-Z0-9_-]+)/g;
+const TAG_REGEX = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
 
 const hashtagPluginKey = new PluginKey("hashtagHighlight");
 

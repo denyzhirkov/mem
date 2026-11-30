@@ -8,6 +8,7 @@ type Props = {
   onToggleTheme: () => void;
   onSave: () => void;
   onDelete: () => void;
+  onTidy: () => void;
   onOpenPalette: () => void;
   onNewNote: () => void;
   onToggleGraph: () => void;
@@ -32,6 +33,11 @@ export default function TopBar(props: Props) {
         <button class="topbar-btn theme-toggle" onClick={props.onToggleTheme} title="Toggle theme">
           {props.theme() === "light" ? "\u263E" : "\u2600"}
         </button>
+        <Show when={!props.showGraph()}>
+          <button class="topbar-btn" onClick={props.onTidy} title="Tidy text">
+            {"✦"}
+          </button>
+        </Show>
         <Show when={props.hasNote() && !props.showGraph()}>
           <button class="topbar-btn topbar-btn-delete" onClick={props.onDelete} title="Delete note">
             {"\u2715"}
