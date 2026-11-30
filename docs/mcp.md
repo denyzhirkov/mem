@@ -31,8 +31,8 @@ the vault in this order:
 If you use the default location, you don't need to set anything. `MEM_VAULT`
 is only required when your vault lives somewhere else.
 
-The server is non-interactive — if no vault can be found, the call fails with
-an `invalid_params` error.
+The server is non-interactive — if no vault can be found, the tool call
+returns an error result (see [Errors](#errors)).
 
 ## Client configuration
 
@@ -86,9 +86,41 @@ isn't at the default `~/.mem-vault`.
 | `sync_commit` | Stage and commit all changes with a message. |
 | `sync_pull` | `git pull --rebase`. |
 | `sync_push` | `git push`. |
-| `index_rebuild` | Re-open the SQLite index (runs migrations). |
+| `index_rebuild` | Rebuild the SQLite index from the Markdown files; returns `{ indexed, adopted, removed, skipped }`. Files without a frontmatter id get one written into them. |
 
-All tools return structured JSON that mirrors `mem-core` types.
+All tools return structured JSON (`structuredContent`, described by each
+tool's `outputSchema`) that mirrors `mem-core` types; list results are wrapped
+as `{ "items": [...] }`. Each tool carries a `title` and annotations:
+`note_list`, `note_show`, `note_related`, `tags_list`, `search` and
+`sync_status` are `readOnlyHint`; `note_delete`, `note_update` (replacing the
+body or renaming overwrites existing content) and `sync_pull` (`git pull
+--rebase` applies remote deletions) are `destructiveHint`; `vault_init`,
+`note_new`, `sync_commit`, `sync_push` and `index_rebuild` only add. `index_rebuild`,
+`sync_pull` and `sync_push` are also `idempotentHint`. `sync_pull` and
+`sync_push` reach a git remote (`openWorldHint: true`); every other tool
+declares `openWorldHint: false`, since it touches only the local vault.
+
+## Errors
+
+Failures while running a tool — note not found, invalid input, no vault or
+not a vault, not a git repository, git sync errors — come back as a normal
+`tools/call` result with `isError: true` and the message as text content, so
+the model can read it and correct itself:
+
+```json
+{"content": [{"type": "text", "text": "Note not found: nope"}], "isError": true}
+```
+
+Arguments that don't match the tool's input schema (e.g. a missing required
+field) are reported the same way, per MCP 2025-11-25. Only protocol-level
+problems, such as an unknown tool name, are JSON-RPC errors.
+
+## Protocol
+
+The server identifies itself as `mem` with the release version and uses the
+official Rust MCP SDK (`rmcp`). It accepts any protocol version the SDK knows
+that still has an `initialize` handshake, echoing the client's requested
+version; newer or unknown requests fall back to `2025-11-25`.
 
 ## Logging
 
