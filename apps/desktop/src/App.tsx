@@ -338,7 +338,7 @@ function App() {
           const content = await invoke<string>("get_note", { id: currentNote()!.id });
           if (editor && !dirty()) {
             const pos = editor.state.selection.anchor;
-            editor.commands.setContent(content, false);
+            editor.commands.setContent(content, { emitUpdate: false });
             const maxPos = editor.state.doc.content.size;
             editor.commands.setTextSelection(Math.min(pos, maxPos));
           }
