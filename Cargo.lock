@@ -2302,11 +2302,11 @@ dependencies = [
 
 [[package]]
 name = "mem-app-api"
-version = "1.9.2"
+version = "1.10.0"
 
 [[package]]
 name = "mem-cli"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2317,7 +2317,7 @@ dependencies = [
 
 [[package]]
 name = "mem-core"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "chrono",
  "mem-domain",
@@ -2335,7 +2335,7 @@ dependencies = [
 
 [[package]]
 name = "mem-desktop"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "mem-domain"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "chrono",
  "serde",
@@ -2365,7 +2365,7 @@ dependencies = [
 
 [[package]]
 name = "mem-index"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "mem-domain",
  "rusqlite",
@@ -2374,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "mem-mcp"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "anyhow",
  "mem-core",
@@ -2390,7 +2390,7 @@ dependencies = [
 
 [[package]]
 name = "mem-parser"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "once_cell",
  "regex",
@@ -2398,7 +2398,7 @@ dependencies = [
 
 [[package]]
 name = "mem-storage"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -2410,7 +2410,7 @@ dependencies = [
 
 [[package]]
 name = "mem-sync"
-version = "1.9.2"
+version = "1.10.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
